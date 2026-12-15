@@ -130,6 +130,7 @@ public sealed partial class MainWindow
         applyBackgroundSpeed();
         library.Maps.Changed += () => Dispatcher.UIThread.Post(() =>
         {
+            viewModel.LazerUnreadable = library.Maps.LazerUnreadable;
             updateRecords();
             startDanEngine();
         });
@@ -232,6 +233,18 @@ public sealed partial class MainWindow
         library.Sunny.Threads = threads;
         if (danEngine != null)
             danEngine.Workers = threads;
+    }
+
+    private void OpenReleases(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo { FileName = "https://github.com/asdf234a/LazerReplayCompare/releases/latest", UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            InternalLogger.Log(ex);
+        }
     }
 
     private void refreshLibraryNow()

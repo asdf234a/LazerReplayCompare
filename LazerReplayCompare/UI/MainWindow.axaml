@@ -355,6 +355,18 @@
             </Grid>
           </Border>
 
+          <Border Classes="banner warning" IsVisible="{Binding LazerUnreadable}">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+              <Path Width="18" Height="18" Stretch="Uniform" StrokeThickness="2" StrokeLineCap="Round" VerticalAlignment="Center"
+                    Data="M12,2 A10,10 0 1 1 11.99,2 Z M12,7 L12,13 M12,17 L12,17.5" />
+              <StackPanel Grid.Column="1" Spacing="2">
+                <TextBlock Classes="title" Text="osu!lazer's library can't be read" />
+                <TextBlock Classes="detail" Text="osu!lazer was probably updated past this version of the app. Maps from the last read are kept; new ones show up after updating the app." TextWrapping="Wrap" />
+              </StackPanel>
+              <Button Grid.Column="2" Classes="warning" Content="Get the update" Click="OpenReleases" />
+            </Grid>
+          </Border>
+
           <Border Classes="banner warning" IsVisible="{Binding ShowStableBanner}">
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
               <Path Width="18" Height="18" Stretch="Uniform" StrokeThickness="2" StrokeJoin="Round" VerticalAlignment="Center"

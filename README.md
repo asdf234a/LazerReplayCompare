@@ -129,7 +129,7 @@ Settings → Replay timeline chooses how a replay's note-by-note score is built:
 ## Good to know
 
 - **Data.** Everything the app keeps (settings, the library, ratings, records, downloaded replays) is in the `data` folder next to the exe, so the app's folder can be moved or backed up as a whole. Settings from before 2.0 are copied from `%LocalAppData%\LazerReplayCompare` on the first start.
-- **The game's files are never changed.** osu!lazer's database is read from a temporary copy; new replays are noticed by watching its `files` folder. **Rescan replays** reads it again any time.
+- **The game's files are never changed.** osu!lazer's database is read from a temporary copy; new replays are noticed by watching its `files` folder. **Rescan replays** reads it again any time. A database from a newer osu!lazer is read as long as what the app needs is still in it; otherwise the maps of the last read stay, and a banner says to update the app.
 - **Mania only.** Mirror is handled by flipping the columns.
 - **Zoom.** Ctrl + / Ctrl − / Ctrl 0, Ctrl + mouse wheel or Settings → Appearance, from 80% to 200%.
 - **Scrolling.** The wheel glides; holding the wheel button and dragging scrolls fast.

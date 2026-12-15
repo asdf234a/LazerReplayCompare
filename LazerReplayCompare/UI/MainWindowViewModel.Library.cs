@@ -224,6 +224,15 @@ public sealed partial class MainWindowViewModel
         set => Set(ref libraryStatus, value);
     }
 
+    private bool lazerUnreadable;
+
+    /// <summary>osu!lazer's database can't be read: the banner says to update the app.</summary>
+    public bool LazerUnreadable
+    {
+        get => lazerUnreadable;
+        set => Set(ref lazerUnreadable, value);
+    }
+
     public string DataFolder => AppPaths.Root;
 
     // --- Background work (rating maps, estimating dans), shown in the top bar while it runs ---

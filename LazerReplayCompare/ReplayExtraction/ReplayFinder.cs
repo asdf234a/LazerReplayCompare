@@ -2,8 +2,10 @@ using System.Collections;
 using System.Globalization;
 using System.Reflection;
 using System.Text;
+using System.Text.RegularExpressions;
 using osu.Game.Scoring;
 using Realms;
+using Realms.Exceptions;
 
 namespace LazerReplayCompare;
 
@@ -57,12 +59,36 @@ public static class ReplayFinder
         }
     }
 
+    /// <summary>
+    /// Opens a copy of the database. The app knows the schema of the osu!lazer it was built with; an update of the game
+    /// usually only adds to it, so a database with another version is opened as that version. It still fails when
+    /// something the app reads is gone or changed.
+    /// </summary>
     private static Realm open(string realmPath)
+    {
+        try
+        {
+            return open(realmPath, SchemaVersion);
+        }
+        catch (RealmException ex) when (otherVersion(ex) is { } version)
+        {
+            return open(realmPath, version);
+        }
+    }
+
+    /// <summary>The database's own version, from Realm's refusal to open it as another one (it has no other way to ask).</summary>
+    private static ulong? otherVersion(RealmException ex)
+    {
+        var match = Regex.Match(ex.Message, @"last set version (\d+)");
+        return match.Success && ulong.TryParse(match.Groups[1].Value, out var version) && version != SchemaVersion ? version : null;
+    }
+
+    private static Realm open(string realmPath, ulong schemaVersion)
     {
         var config = new RealmConfiguration(realmPath)
         {
             IsReadOnly = true,
-            SchemaVersion = SchemaVersion,
+            SchemaVersion = schemaVersion,
             Schema = new[]
             {
                 typeof(ScoreInfo),

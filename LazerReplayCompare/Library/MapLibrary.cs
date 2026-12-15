@@ -29,6 +29,9 @@ public sealed class MapLibrary
     /// <summary>What the last read found or why it failed.</summary>
     public string Status { get; private set; } = "Library not read yet";
 
+    /// <summary>osu!lazer's database is there but can't be read (a newer osu!lazer): its maps are from an earlier read.</summary>
+    public bool LazerUnreadable { get; private set; }
+
     /// <summary>The library changed (read or read again). Raised on a background thread.</summary>
     public event Action? Changed;
 
@@ -53,9 +56,16 @@ public sealed class MapLibrary
         lock (gate) return maps.GetValueOrDefault(md5);
     }
 
-    /// <summary>Shows the kept library (read off the UI thread), then reads the games' own.</summary>
+    /// <summary>
+    /// Shows the kept library (read off the UI thread), then reads the games' own. Counts as one read, so a refresh
+    /// can't come in before the kept library is there: it is what stays of a game that can't be read.
+    /// </summary>
     public void Start(string lazerRoot, string stableRoot)
     {
+        if (Interlocked.Exchange(ref loading, 1) == 1)
+            return;
+
+        lastRefresh = DateTime.Now;
         Task.Run(() =>
         {
             try
@@ -68,7 +78,7 @@ public sealed class MapLibrary
                 InternalLogger.Log(ex);
             }
 
-            Refresh(lazerRoot, stableRoot);
+            read(lazerRoot, stableRoot);
         });
     }
 
@@ -84,24 +94,26 @@ public sealed class MapLibrary
             return false;
 
         lastRefresh = DateTime.Now;
-        Task.Run(() =>
-        {
-            try
-            {
-                load(lazerRoot, stableRoot);
-            }
-            catch (Exception ex)
-            {
-                Status = $"Library: {ex.Message}";
-                InternalLogger.Log(ex);
-            }
-            finally
-            {
-                Interlocked.Exchange(ref loading, 0);
-                Changed?.Invoke();
-            }
-        });
+        Task.Run(() => read(lazerRoot, stableRoot));
         return true;
+    }
+
+    private void read(string lazerRoot, string stableRoot)
+    {
+        try
+        {
+            load(lazerRoot, stableRoot);
+        }
+        catch (Exception ex)
+        {
+            Status = $"Library: {ex.Message}";
+            InternalLogger.Log(ex);
+        }
+        finally
+        {
+            Interlocked.Exchange(ref loading, 0);
+            Changed?.Invoke();
+        }
     }
 
     private void load(string lazerRoot, string stableRoot)
@@ -109,6 +121,7 @@ public sealed class MapLibrary
         var found = new Dictionary<string, MapInfo>(StringComparer.OrdinalIgnoreCase);
         var lists = new List<OsuCollection>();
         var notes = new List<string>();
+        bool lazerUnreadable = false;
 
         var realm = Path.Combine(lazerRoot ?? string.Empty, "client.realm");
         if (!string.IsNullOrWhiteSpace(lazerRoot) && File.Exists(realm))
@@ -123,7 +136,11 @@ public sealed class MapLibrary
             }
             catch (Exception ex)
             {
-                notes.Add("lazer unreadable");
+                // Its maps stay as last read: without them their ratings and dans would be thrown away too
+                int kept = keep("lazer", found, lists);
+                notes.Add($"lazer unreadable, {kept:N0} from an earlier read");
+                // (a file that couldn't be copied just now is tried again on the next read)
+                lazerUnreadable = ex is not (IOException or UnauthorizedAccessException);
                 InternalLogger.Log(ex);
             }
         }
@@ -135,9 +152,12 @@ public sealed class MapLibrary
                 var stableMaps = StableDatabase.ReadMaps(stableRoot);
                 foreach (var map in stableMaps)
                 {
-                    // in both games: osu!lazer's entry stays, and says so
+                    // in both games: osu!lazer's entry stays, and says so (osu!stable can have a map twice itself)
                     if (found.TryGetValue(map.Md5, out var known))
                     {
+                        if (known.Clients == "stable")
+                            continue;
+
                         known.Clients = "lazer+stable";
                         if (known.Status is "" or "none" && map.Status.Length > 0)
                             known.Status = map.Status;
@@ -151,11 +171,13 @@ public sealed class MapLibrary
             }
             catch (Exception ex)
             {
-                notes.Add("stable unreadable");
+                int kept = keep("stable", found, lists);
+                notes.Add($"stable unreadable, {kept:N0} from an earlier read");
                 InternalLogger.Log(ex);
             }
         }
 
+        LazerUnreadable = lazerUnreadable;
         if (notes.Count == 0)
         {
             int known = Maps.Count;
@@ -174,6 +196,20 @@ public sealed class MapLibrary
         {
             InternalLogger.Log(ex);
         }
+    }
+
+    /// <summary>Adds what an earlier read found of a game that can't be read now. Returns how many maps.</summary>
+    private int keep(string client, Dictionary<string, MapInfo> found, List<OsuCollection> lists)
+    {
+        int kept = 0;
+        foreach (var map in Maps.Values.Where(map => map.Clients.Contains(client, StringComparison.Ordinal)))
+        {
+            if (found.TryAdd(map.Md5, map))
+                kept++;
+        }
+
+        lists.AddRange(Collections.Where(collection => collection.Client == client));
+        return kept;
     }
 
     private void set(IEnumerable<MapInfo> list, IReadOnlyList<OsuCollection> osuCollections, string status)
